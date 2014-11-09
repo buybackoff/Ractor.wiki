@@ -65,3 +65,65 @@ type HopacAutoResetEvent (initialState : bool) =
 ```
 
 **AutoResetEvents could be directly replaced by Hopac's channels.**
+
+
+***
+
+ManualResetEvent
+-----------------------
+
+TPL version
+
+```
+type AsyncManualResetEvent () =
+    //http://blogs.msdn.com/b/pfxteam/archive/2012/02/11/10266920.aspx
+    [<VolatileFieldAttribute>]
+    let mutable m_tcs = TaskCompletionSource<bool>()
+
+    member this.WaitAsync() = m_tcs.Task
+    member this.Set() = m_tcs.TrySetResult(true)
+    member this.Reset() =
+            let rec loop () =
+                let tcs = m_tcs
+                if not tcs.Task.IsCompleted || 
+                    Interlocked.CompareExchange(&m_tcs, new TaskCompletionSource<bool>(), tcs) = tcs then
+                    ()
+                else
+                    loop()
+            loop ()
+```
+
+Hopac version could look like this (late night first attempt), however this could be very wrong.
+
+```
+/// <summary>
+/// TODO Rethink, this could be very wrong
+/// </summary>
+type HopacManualResetEvent (initialState : bool) =
+    //http://blogs.msdn.com/b/pfxteam/archive/2012/02/11/10266920.aspx
+    [<VolatileFieldAttribute>]
+    let mutable state : ref<bool> = ref initialState
+    let setChannel : Ch<bool> = ch()
+    new() = HopacManualResetEvent(false)
+
+    member this.Wait() : Job<bool> =
+        let rec loop () = 
+            job {
+                if !state then return true 
+                else 
+                    let! res = (Ch.take setChannel)
+                    if res then return true
+                    else return! loop()
+            }
+        loop ()
+
+    member this.Set() : Job<unit> = 
+        (Ch.Try.give setChannel true)   // there could be no takers
+        |>> (fun _ -> state := true )   // in any case we set the state
+        >>% ()                          // and return unit
+
+    member this.Reset() : Job<unit> = 
+        (Ch.Try.give setChannel false)  // if there are takers, res in loop() will be false and loop will iterate
+        |>> (fun _ -> state := false )  // in any case we set the state
+        >>% ()
+```
