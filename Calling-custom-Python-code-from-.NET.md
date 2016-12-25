@@ -58,3 +58,5 @@ public async void CouldReceiveEchoFromPython() {
 ```
 
 On my 4-core machine the test runs in c.10 seconds, or at 2k messages per second.
+
+To use it on different machines, call `actor.Start();` only on the worker machines. The method `PostAndGetResult` works without starting an actor - it will queue a job in Redis and will await its completion for a specific timeout.
