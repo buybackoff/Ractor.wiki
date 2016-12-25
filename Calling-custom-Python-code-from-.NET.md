@@ -12,8 +12,7 @@ def Computation(input):
     return int(input) * 2
 ```
 
-Computation function processes input and returns output. *All Python logic goes there.*
-
+The `Computation` function processes input and returns output. *All Python processing logic goes there.*
 
 
 After that, in .NET create a new class that inherits from PythonActor:
